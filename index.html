@@ -1409,14 +1409,29 @@
                 baubles.push(pivot);
             }
 
-            // Glowing Multi-Point Star Topper with Balanced Diffraction Flare
+            // Glowing 5-Point Star Topper with Balanced Diffraction Flare
             starGroup = new THREE.Group();
             starGroup.position.y = 8.98;
             const starMat = new THREE.MeshBasicMaterial({ color: 0xf4cd78 });
-            const oct1 = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), starMat);
-            const oct2 = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), starMat);
-            oct2.rotation.set(Math.PI / 4, Math.PI / 4, 0);
-            starGroup.add(oct1, oct2);
+            const starShape = new THREE.Shape();
+            const starPoints = 5, starOuter = 0.62, starInner = 0.26;
+            for (let i = 0; i < starPoints * 2; i++) {
+                const r = i % 2 === 0 ? starOuter : starInner;
+                const a = (i / (starPoints * 2)) * Math.PI * 2 - Math.PI / 2;
+                const sx = Math.cos(a) * r, sy = Math.sin(a) * r;
+                if (i === 0) starShape.moveTo(sx, sy); else starShape.lineTo(sx, sy);
+            }
+            starShape.lineTo(Math.cos(-Math.PI / 2) * starOuter, Math.sin(-Math.PI / 2) * starOuter);
+            const starGeo = new THREE.ExtrudeGeometry(starShape, {
+                depth: 0.16, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.05, bevelSegments: 2
+            });
+            starGeo.center();
+            starGroup.add(new THREE.Mesh(starGeo, starMat));
+            // Back layer for extra depth
+            const starBack = new THREE.Mesh(starGeo, new THREE.MeshBasicMaterial({ color: 0xd9a94f }));
+            starBack.scale.setScalar(0.82);
+            starBack.position.z = -0.14;
+            starGroup.add(starBack);
 
             starHaloSprite = new THREE.Sprite(new THREE.SpriteMaterial({
                 map: createStarFlareTexture(), transparent: true, opacity: 0.72,
@@ -2587,7 +2602,11 @@
             });
 
             if (magicRibbonPoints) magicRibbonPoints.rotation.y = t * 0.14;
-            if (starGroup) starGroup.rotation.y = t * 0.5;
+            if (starGroup) {
+                starGroup.rotation.z = Math.sin(t * 0.6) * 0.14;
+                starGroup.rotation.y = Math.sin(t * 0.35) * 0.3;
+                starGroup.position.y = 8.98 + Math.sin(t * 1.3) * 0.07;
+            }
             if (starHaloSprite) {
                 const sc = 2.8 + Math.sin(t * 2.2) * 0.2 + audioPulse * 1.05;
                 starHaloSprite.scale.set(sc, sc, 1);
