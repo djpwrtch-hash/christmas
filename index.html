@@ -2785,7 +2785,8 @@
             let score = 0;
 
             function speedMultiplier() {
-                return 1 + Math.min(score * 0.05, 1.25); // gradual ramp, capped at 2.25x
+                // +5% speed for every popped balloon, capped at 2.25x
+                return 1 + Math.min(score * 0.05, 1.25);
             }
 
             function updateScoreUI() {
