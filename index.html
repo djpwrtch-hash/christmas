@@ -356,9 +356,7 @@
             margin-top: -1px;
             padding: 0.28rem 0.68rem;
             border-radius: 999px;
-            background: linear-gradient(125deg, rgba(10, 18, 36, 0.80), rgba(18, 28, 52, 0.66));
-            backdrop-filter: blur(10px);
-            -webkit-backdrop-filter: blur(10px);
+            background: linear-gradient(125deg, rgba(10, 18, 36, 0.92), rgba(18, 28, 52, 0.82));
             border: 1px solid rgba(246, 211, 136, 0.42);
             box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4), 0 0 14px var(--bglow, rgba(246, 211, 136, 0.2));
             color: #fef3c7;
@@ -574,6 +572,8 @@
         </div>
         <nav class="pointer-events-auto holo-dock">
             <div class="holo-dock-inner px-2 py-1.5 flex items-center justify-center gap-1.5">
+                <span class="px-1.5 text-[11px] sm:text-xs font-medium text-amber-200/90 select-none whitespace-nowrap" title="Balloons popped">&#127880; <span id="balloon-score" class="tabular-nums text-amber-100">0</span></span>
+                <div class="w-px h-4 bg-cyan-200/20"></div>
                 <button id="btn-music" class="hud-btn rounded-full px-3.5 py-2 text-[11px] sm:text-xs font-medium flex items-center gap-1.5" title="Play Jingle Bells (Shortcut: M)">
                     <span id="music-dot" class="w-1.5 h-1.5 rounded-full bg-slate-400 transition-colors"></span>
                     <span id="music-label">Play</span>
@@ -850,7 +850,7 @@
         let nextAutoFwTimer = 0.85; // First welcoming shell fires quickly!
 
         // Interaction State
-        let perfFrames = 0, perfTime = 0, perfDegraded = false;
+        let perfFrames = 0, perfTime = 0, perfStage = 0;
         let windGust = 0;
         let tourActive = true;
         let tourProgress = 0;
@@ -896,10 +896,10 @@
             camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 340);
             camera.position.set(16.8, 6.4, 21.6);
 
-            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+            renderer = new THREE.WebGLRenderer({ antialias: !isLowPower, powerPreference: 'high-performance' });
             renderer.setSize(window.innerWidth, window.innerHeight);
-            renderer.setPixelRatio(isLowPower ? Math.min(window.devicePixelRatio, 1.5) : Math.min(window.devicePixelRatio, 2));
-            renderer.shadowMap.enabled = true;
+            renderer.setPixelRatio(isLowPower ? 1 : Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = !isLowPower;
             renderer.shadowMap.type = THREE.PCFSoftShadowMap;
             renderer.toneMapping = THREE.ACESFilmicToneMapping;
             renderer.toneMappingExposure = 0.88;
@@ -1039,8 +1039,8 @@
 
             const moonLight = new THREE.DirectionalLight(0x9ec0ee, 0.72);
             moonLight.position.set(22, 30, 14);
-            moonLight.castShadow = true;
-            moonLight.shadow.mapSize.set(isLowPower ? 1024 : 2048, isLowPower ? 1024 : 2048);
+            moonLight.castShadow = !isLowPower;
+            moonLight.shadow.mapSize.set(2048, 2048);
             moonLight.shadow.camera.near = 2;
             moonLight.shadow.camera.far = 85;
             const d = 25;
@@ -1056,7 +1056,8 @@
 
         function initFireworkFlashLights() {
             // Reusable dynamic PointLights (kept subtle so bursts tint snow without whiteout)
-            for (let i = 0; i < 3; i++) {
+            const flashLightCount = isLowPower ? 1 : 3;
+            for (let i = 0; i < flashLightCount; i++) {
                 const l = new THREE.PointLight(0xffd27a, 0, 42, 1.8);
                 l.position.set(0, 18, -22);
                 scene.add(l);
@@ -1069,6 +1070,7 @@
             const skyMat = new THREE.ShaderMaterial({
                 side: THREE.BackSide,
                 depthWrite: false,
+                defines: { LOW_POWER: isLowPower ? 1 : 0 },
                 uniforms: skyUniforms,
                 vertexShader: `
                     varying vec3 vWorldPos;
@@ -1097,7 +1099,11 @@
                     }
                     float fbm(vec2 p) {
                         float v = 0.0, a = 0.5;
+                        #if LOW_POWER
+                        for (int i = 0; i < 2; i++) {
+                        #else
                         for (int i = 0; i < 4; i++) {
+                        #endif
                             v += a * noise(p);
                             p *= 2.02;
                             a *= 0.5;
@@ -2679,20 +2685,29 @@
             // Multi-stage Fireworks & Firecrackers
             updateFireworks(dt, t);
 
-            composer.render();
+            // Phones skip the two full-screen post passes: the renderer's own
+            // ACES tone mapping already covers the look.
+            if (isLowPower) renderer.render(scene, camera);
+            else composer.render();
 
-            // Watch FPS for ~3s; if it stays under 45, drop bloom + pixel ratio once
-            if (!perfDegraded) {
+            // Watch FPS for ~3s; degrade quality step by step if it stays low
+            if (perfStage < 2) {
                 perfFrames++; perfTime += dt;
                 if (perfTime >= 3) {
-                    if (perfFrames / perfTime < 45) {
-                        perfDegraded = true;
+                    const fps = perfFrames / perfTime;
+                    if (fps < 45 && perfStage === 0) {
+                        perfStage = 1;
                         if (bloomPass) bloomPass.enabled = false;
                         renderer.setPixelRatio(1);
                         if (composer.setPixelRatio) composer.setPixelRatio(1);
                         renderer.setSize(window.innerWidth, window.innerHeight);
                         composer.setSize(window.innerWidth, window.innerHeight);
                         if (bloomPass) bloomPass.setSize(window.innerWidth, window.innerHeight);
+                    } else if (fps < 30 && perfStage === 1) {
+                        perfStage = 2;
+                        renderer.shadowMap.enabled = false;
+                        renderer.setPixelRatio(0.8);
+                        renderer.setSize(window.innerWidth, window.innerHeight);
                     }
                     perfFrames = 0; perfTime = 0;
                 }
@@ -2763,6 +2778,20 @@
             const activeBalloons = [];
             let wishIndex = 0;
 
+            // --- Balloon pop scoring ---
+            const maxBalloons = isLowPower ? 10 : 20;
+            const spawnMs = isLowPower ? 1400 : 900;
+            const scoreEl = document.getElementById('balloon-score');
+            let score = 0;
+
+            function speedMultiplier() {
+                return 1 + Math.min(score * 0.05, 1.25); // gradual ramp, capped at 2.25x
+            }
+
+            function updateScoreUI() {
+                if (scoreEl) scoreEl.textContent = String(score);
+            }
+
             function burstBalloonShards(el) {
                 const flash = document.createElement('span');
                 flash.className = 'balloon-flash';
@@ -2798,7 +2827,7 @@
             }
 
             function spawnWishBalloon(customLeftPx = null, customWish = null, initialProgress = 0) {
-                if (!container || activeBalloons.length >= 20) return;
+                if (!container || activeBalloons.length >= maxBalloons) return;
 
                 const theme = BALLOON_THEMES[Math.floor(Math.random() * BALLOON_THEMES.length)];
                 const wish = customWish || WISH_LIST[wishIndex % WISH_LIST.length];
@@ -2814,7 +2843,7 @@
                 const baseX = customLeftPx !== null
                     ? Math.max(70, Math.min(vw - 70, customLeftPx))
                     : (70 + Math.random() * Math.max(120, vw - 140));
-                const speed = 46 + Math.random() * 28; // px per second upward
+                const speed = 64 + Math.random() * 30; // px per second upward (ramps up with score)
                 const swayAmp = 18 + Math.random() * 26;
                 const swayFreq = 0.7 + Math.random() * 0.55;
                 const phase = Math.random() * Math.PI * 2;
@@ -2842,6 +2871,8 @@
                     ev.stopPropagation();
                     if (balloon.popped) return;
                     balloon.popped = true;
+                    score++;
+                    updateScoreUI();
                     el.classList.add('popped');
                     burstBalloonShards(el);
                     playBalloonPop();
@@ -2864,11 +2895,12 @@
                 lastTime = now;
                 const vh = Math.max(400, window.innerHeight);
 
+                const speedMul = speedMultiplier();
                 for (let i = activeBalloons.length - 1; i >= 0; i--) {
                     const b = activeBalloons[i];
                     if (b.popped) continue;
                     b.age += dt;
-                    b.y += b.speed * dt;
+                    b.y += b.speed * speedMul * dt;
                     b.endY = vh + 190;
 
                     const sx = b.baseX + Math.sin(b.age * b.swayFreq + b.phase) * b.swayAmp;
@@ -2896,22 +2928,24 @@
                 spawnWishBalloon(clientX, WISH_LIST[wishIndex % WISH_LIST.length], 0.06);
             };
 
-            // Seed a lively batch of rising wish balloons immediately so they are visible from frame 1!
-            const vwInit = Math.max(360, window.innerWidth);
-            spawnWishBalloon(vwInit * 0.08, 'Warmest Wishes Always', 0.70);
-            spawnWishBalloon(vwInit * 0.14, 'Merry Christmas!', 0.16);
-            spawnWishBalloon(vwInit * 0.22, 'Health & Happiness', 0.05);
-            spawnWishBalloon(vwInit * 0.32, 'Peace & Joy', 0.44);
-            spawnWishBalloon(vwInit * 0.52, 'Best wishes from Power Tech Consultants', 0.28);
-            spawnWishBalloon(vwInit * 0.64, 'Hope & Togetherness', 0.52);
-            spawnWishBalloon(vwInit * 0.72, 'Prosperity & Light', 0.58);
-            spawnWishBalloon(vwInit * 0.86, 'Joy to the World!', 0.35);
-            spawnWishBalloon(vwInit * 0.92, 'Season\u2019s Greetings', 0.20);
+            // Seed a lively batch of rising wish balloons (kept low so a round starts fair)
+            function seedBalloons() {
+                const vw = Math.max(360, window.innerWidth);
+                spawnWishBalloon(vw * 0.10, 'Merry Christmas!', 0.10);
+                spawnWishBalloon(vw * 0.24, 'Peace & Joy', 0.22);
+                spawnWishBalloon(vw * 0.38, 'Warmest Wishes Always', 0.05);
+                spawnWishBalloon(vw * 0.53, 'Best wishes from Power Tech Consultants', 0.16);
+                spawnWishBalloon(vw * 0.67, 'Prosperity & Light', 0.28);
+                spawnWishBalloon(vw * 0.80, 'Joy to the World!', 0.08);
+                spawnWishBalloon(vw * 0.90, 'Health & Happiness', 0.18);
+            }
+            seedBalloons();
+            updateScoreUI();
 
-            // Continuously spawn fresh balloons upward forever!
+            // Continuously spawn fresh balloons upward forever
             window.setInterval(() => {
                 if (!document.hidden) spawnWishBalloon();
-            }, 900);
+            }, spawnMs);
 
             // Animated rotating hero wish ticker under "Merry Christmas"
             const tickerEl = document.getElementById('hero-wish-text');
