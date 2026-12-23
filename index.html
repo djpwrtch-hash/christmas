@@ -591,12 +591,12 @@
         'use strict';
 
         // =====================================================================
-        // 1. SYNTHESIZED WEB AUDIO: MUSIC BOX + FIRECRACKER SFX
+        // 1. SYNTHESIZED WEB AUDIO: MUSIC BOX (JINGLE BELLS)
         // =====================================================================
         const AudioEngine = {
             ctx: null,
             noiseBuffer: null,
-            sfxEnabled: true,
+            sfxEnabled: false,
             init() {
                 if (!this.ctx) {
                     const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -768,6 +768,7 @@
                 return [...chorusA, ...ending1, ...chorusA, ...ending2];
             },
             playSleighShake() {
+                if (!AudioEngine.sfxEnabled) return;
                 const ctx = AudioEngine.ctx;
                 if (!ctx || !AudioEngine.noiseBuffer || ctx.state !== 'running') return;
                 const now = ctx.currentTime;
