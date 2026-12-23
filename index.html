@@ -316,18 +316,17 @@
             .future-chip { font-size: 8px; padding: 0.45rem 0.62rem; letter-spacing: 0.12em; }
             .corner-mark { width: 18px; height: 18px; }
             #pointer-aura { display: none; }
-        /* Floating Wish Balloons (Bottom -> Top) */
+            .embossed-card { padding: 1.9rem 1.4rem 1.7rem; }
+        }
+        /* Floating Wish Balloons (Bottom -> Top, JS rAF physics) */
         #wish-balloons {
-            position: fixed; inset: 0; z-index: 14; pointer-events: none; overflow: hidden;
+            position: fixed; inset: 0; z-index: 16; pointer-events: none; overflow: hidden;
         }
         .wish-balloon {
-            position: absolute; bottom: -185px;
+            position: fixed; bottom: 0; left: 0;
             display: flex; flex-direction: column; align-items: center;
             will-change: transform, opacity;
-            animation-name: balloonRise;
-            animation-timing-function: linear;
-            animation-iteration-count: 1;
-            animation-fill-mode: forwards;
+            pointer-events: none;
         }
         .balloon-body {
             position: relative;
@@ -477,14 +476,6 @@
         @keyframes floaty {
             0%, 100% { transform: translateY(0); }
             50%      { transform: translateY(-7px); }
-        }
-        /* JS-driven always-rising wish balloon styling */
-        .wish-balloon {
-            position: fixed; bottom: 0; left: 0;
-            display: flex; flex-direction: column; align-items: center;
-            will-change: transform, opacity;
-            pointer-events: none;
-            animation: none !important;
         }
     </style>
 </head>
