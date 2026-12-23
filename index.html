@@ -2587,6 +2587,7 @@
             });
 
             if (magicRibbonPoints) magicRibbonPoints.rotation.y = t * 0.14;
+            if (starGroup) starGroup.rotation.y = t * 0.5;
             if (starHaloSprite) {
                 const sc = 2.8 + Math.sin(t * 2.2) * 0.2 + audioPulse * 1.05;
                 starHaloSprite.scale.set(sc, sc, 1);
