@@ -618,121 +618,16 @@
         // =====================================================================
         const AudioEngine = {
             ctx: null,
-            noiseBuffer: null,
-            sfxEnabled: false,
             init() {
                 if (!this.ctx) {
                     const AudioCtx = window.AudioContext || window.webkitAudioContext;
                     if (!AudioCtx) return null;
                     this.ctx = new AudioCtx();
-                    // Pre-bake 1.5s white noise buffer for booms, whooshes & crackles
-                    const len = Math.floor(this.ctx.sampleRate * 1.5);
-                    this.noiseBuffer = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
-                    const data = this.noiseBuffer.getChannelData(0);
-                    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
                 }
                 if (this.ctx.state === 'suspended') {
                     this.ctx.resume().catch(() => {});
                 }
                 return this.ctx;
-            },
-            ready() {
-                return this.sfxEnabled && this.ctx && this.ctx.state === 'running' && this.noiseBuffer;
-            },
-            playWhoosh() {
-                if (!this.ready()) return;
-                const ctx = this.ctx, now = ctx.currentTime;
-                const src = ctx.createBufferSource();
-                src.buffer = this.noiseBuffer;
-                const filter = ctx.createBiquadFilter();
-                filter.type = 'bandpass';
-                filter.Q.value = 3.2;
-                filter.frequency.setValueAtTime(520, now);
-                filter.frequency.exponentialRampToValueAtTime(1650 + Math.random() * 500, now + 0.55);
-                const gain = ctx.createGain();
-                gain.gain.setValueAtTime(0.0001, now);
-                gain.gain.exponentialRampToValueAtTime(0.045, now + 0.12);
-                gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.65);
-                src.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
-                src.start(now); src.stop(now + 0.7);
-            },
-            playBoom(intensity = 1.0) {
-                if (!this.ready()) return;
-                const ctx = this.ctx, now = ctx.currentTime;
-                // Sub-bass thump
-                const osc = ctx.createOscillator();
-                osc.type = 'sine';
-                osc.frequency.setValueAtTime(110 + Math.random() * 25, now);
-                osc.frequency.exponentialRampToValueAtTime(28, now + 0.42);
-                const oGain = ctx.createGain();
-                oGain.gain.setValueAtTime(0.18 * intensity, now);
-                oGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.5);
-                osc.connect(oGain); oGain.connect(ctx.destination);
-                osc.start(now); osc.stop(now + 0.52);
-
-                // Low-pass filtered detonation rumble
-                const src = ctx.createBufferSource();
-                src.buffer = this.noiseBuffer;
-                const filter = ctx.createBiquadFilter();
-                filter.type = 'lowpass';
-                filter.frequency.setValueAtTime(980, now);
-                filter.frequency.exponentialRampToValueAtTime(160, now + 0.68);
-                const nGain = ctx.createGain();
-                nGain.gain.setValueAtTime(0.16 * intensity, now);
-                nGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.72);
-                src.connect(filter); filter.connect(nGain); nGain.connect(ctx.destination);
-                src.start(now); src.stop(now + 0.75);
-            },
-            playCrackleCluster(count = 7) {
-                if (!this.ready()) return;
-                const ctx = this.ctx, base = ctx.currentTime;
-                for (let i = 0; i < count; i++) {
-                    const t = base + Math.random() * 0.28;
-                    const src = ctx.createBufferSource();
-                    src.buffer = this.noiseBuffer;
-                    const filter = ctx.createBiquadFilter();
-                    filter.type = 'highpass';
-                    filter.frequency.value = 1800 + Math.random() * 2400;
-                    const gain = ctx.createGain();
-                    const peak = 0.055 + Math.random() * 0.065;
-                    gain.gain.setValueAtTime(0.0001, t);
-                    gain.gain.exponentialRampToValueAtTime(peak, t + 0.003);
-                    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.045 + Math.random() * 0.035);
-                    src.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
-                    src.start(t, Math.random() * 0.5, 0.09);
-                }
-            },
-            playFountainFizz(duration = 4.2) {
-                if (!this.ready()) return;
-                const ctx = this.ctx, now = ctx.currentTime;
-                const src = ctx.createBufferSource();
-                src.buffer = this.noiseBuffer;
-                src.loop = true;
-                const filter = ctx.createBiquadFilter();
-                filter.type = 'bandpass';
-                filter.Q.value = 1.4;
-                filter.frequency.value = 3400;
-                const gain = ctx.createGain();
-                gain.gain.setValueAtTime(0.0001, now);
-                gain.gain.exponentialRampToValueAtTime(0.038, now + 0.35);
-                gain.gain.setValueAtTime(0.034, now + duration - 0.6);
-                gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-                src.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
-                src.start(now); src.stop(now + duration + 0.05);
-            },
-            playGiftPop() {
-                if (!this.ready()) return;
-                const ctx = this.ctx, now = ctx.currentTime;
-                const osc = ctx.createOscillator();
-                osc.type = 'triangle';
-                osc.frequency.setValueAtTime(280, now);
-                osc.frequency.exponentialRampToValueAtTime(640, now + 0.12);
-                const g = ctx.createGain();
-                g.gain.setValueAtTime(0.09, now);
-                g.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
-                osc.connect(g); g.connect(ctx.destination);
-                osc.start(now); osc.stop(now + 0.24);
-                this.playCrackleCluster(4);
             }
         };
 
@@ -767,46 +662,28 @@
             },
             buildScore() {
                 const n = this.N;
-                // Jingle Bells chorus (key of C) — [melody, bassHarmony, beats, sleighAccent]
+                // Jingle Bells chorus (key of C) — [melody, bassHarmony, beats]
                 const chorusA = [
                     // "Jingle bells, jingle bells"
-                    [n.E4, n.C3, 1, 1], [n.E4, 0, 1, 0], [n.E4, n.G3, 2, 1],
-                    [n.E4, n.C3, 1, 1], [n.E4, 0, 1, 0], [n.E4, n.G3, 2, 1],
+                    [n.E4, n.C3, 1], [n.E4, 0, 1], [n.E4, n.G3, 2],
+                    [n.E4, n.C3, 1], [n.E4, 0, 1], [n.E4, n.G3, 2],
                     // "Jingle all the way"
-                    [n.E4, n.C3, 1, 1], [n.G4, 0, 1, 0], [n.C4, n.C3, 1.5, 0], [n.D4, 0, 0.5, 0], [n.E4, n.G3, 2, 1],
+                    [n.E4, n.C3, 1], [n.G4, 0, 1], [n.C4, n.C3, 1.5], [n.D4, 0, 0.5], [n.E4, n.G3, 2],
                     // "Oh, what fun it is to ride"
-                    [n.F4, n.F3, 1, 1], [n.F4, 0, 1, 0], [n.F4, n.C3, 1, 1], [n.F4, 0, 1, 0],
-                    [n.F4, n.F3, 0.5, 0], [n.E4, 0, 0.5, 0], [n.E4, n.C3, 1, 1], [n.E4, 0, 1, 0],
-                    [n.E4, n.G3, 1, 1], [n.E4, 0, 1, 0]
+                    [n.F4, n.F3, 1], [n.F4, 0, 1], [n.F4, n.C3, 1], [n.F4, 0, 1],
+                    [n.F4, n.F3, 0.5], [n.E4, 0, 0.5], [n.E4, n.C3, 1], [n.E4, 0, 1],
+                    [n.E4, n.G3, 1], [n.E4, 0, 1]
                 ];
                 const ending1 = [
                     // "in a one-horse open sleigh"
-                    [n.E4, n.C3, 1, 1], [n.D4, 0, 0.5, 0], [n.D4, 0, 0.5, 0], [n.E4, n.G3, 1, 1],
-                    [n.D4, n.C3, 1.5, 0], [n.G4, n.G3, 1.5, 1], [0, 0, 1, 0]
+                    [n.E4, n.C3, 1], [n.D4, 0, 0.5], [n.D4, 0, 0.5], [n.E4, n.G3, 1],
+                    [n.D4, n.C3, 1.5], [n.G4, n.G3, 1.5], [0, 0, 1]
                 ];
                 const ending2 = [
-                    [n.G4, n.G3, 1, 1], [n.G4, 0, 1, 0], [n.F4, n.F3, 1, 1], [n.D4, n.C3, 1, 0],
-                    [n.C4, n.C3, 4, 1], [0, 0, 0.5, 0]
+                    [n.G4, n.G3, 1], [n.G4, 0, 1], [n.F4, n.F3, 1], [n.D4, n.C3, 1],
+                    [n.C4, n.C3, 4], [0, 0, 0.5]
                 ];
                 return [...chorusA, ...ending1, ...chorusA, ...ending2];
-            },
-            playSleighShake() {
-                if (!AudioEngine.sfxEnabled) return;
-                const ctx = AudioEngine.ctx;
-                if (!ctx || !AudioEngine.noiseBuffer || ctx.state !== 'running') return;
-                const now = ctx.currentTime;
-                const src = ctx.createBufferSource();
-                src.buffer = AudioEngine.noiseBuffer;
-                const hp = ctx.createBiquadFilter();
-                hp.type = 'bandpass';
-                hp.frequency.value = 6800;
-                hp.Q.value = 1.6;
-                const g = ctx.createGain();
-                g.gain.setValueAtTime(0.0001, now);
-                g.gain.exponentialRampToValueAtTime(0.018, now + 0.012);
-                g.gain.exponentialRampToValueAtTime(0.0001, now + 0.095);
-                src.connect(hp); hp.connect(g); g.connect(ctx.destination);
-                src.start(now, Math.random() * 0.4, 0.11);
             },
             playBell(freq, dur, vol = 0.08) {
                 const ctx = AudioEngine.ctx;
@@ -850,10 +727,9 @@
             },
             tick() {
                 if (!this.playing) return;
-                const [mel, harm, beats, accent] = this.score[this.step];
+                const [mel, harm, beats] = this.score[this.step];
                 if (mel) this.playBell(mel, beats * 0.34, 0.072);
                 if (harm) this.playBell(harm, beats * 0.65, 0.036);
-                if (accent) this.playSleighShake();
                 if (mel) audioPulse = 1.0;
                 this.step = (this.step + 1) % this.score.length;
                 this.timer = setTimeout(() => this.tick(), beats * 285);
@@ -1670,7 +1546,6 @@
 
         function triggerFountains(duration = 4.2) {
             fountains.forEach(f => { f.timer = Math.max(f.timer, duration); });
-            AudioEngine.playFountainFizz(duration);
         }
 
         // =====================================================================
@@ -2196,8 +2071,6 @@
                 wobblePhase: Math.random() * Math.PI * 2,
                 primary, secondary, type
             });
-
-            AudioEngine.playWhoosh();
         }
 
         function triggerSkyFlash(origin, colorHex, intensity = 2.2) {
@@ -2308,7 +2181,6 @@
 
             if (!isSubBurst) {
                 triggerSkyFlash(origin, primaryHex, type === 'willow' ? 1.8 : 2.3);
-                AudioEngine.playBoom(type === 'crackle' ? 1.1 : 0.92);
                 if (type === 'crackle') {
                     // Schedule crackling secondary micro-bursts across the shell cloud!
                     const pops = 6 + Math.floor(Math.random() * 4);
@@ -2323,12 +2195,9 @@
                             color: k % 2 === 0 ? primaryHex : secondaryHex
                         });
                     }
-                } else if (Math.random() < 0.45) {
-                    setTimeout(() => AudioEngine.playCrackleCluster(5), 240);
                 }
             } else {
                 triggerSkyFlash(origin, primaryHex, 0.85);
-                AudioEngine.playCrackleCluster(4);
             }
         }
 
@@ -2593,13 +2462,13 @@
                 if (bloomPass) bloomPass.setSize(window.innerWidth, window.innerHeight);
             });
 
-            // Everything runs automatically by default (fireworks, grand salvos, fountains, balloons, SFX, tour).
+            // Everything runs automatically by default (fireworks, grand salvos, fountains, balloons, music, tour).
             // Periodic Grand Firecracker Salvo + golden ground fountains every 15s!
             window.setInterval(() => {
                 if (!document.hidden) launchGrandSalvo();
             }, 15000);
 
-            // Unlock Web Audio SFX automatically on the very first interaction anywhere
+            // Unlock Web Audio on the very first interaction anywhere
             const unlockAudioOnce = () => {
                 AudioEngine.init();
                 window.removeEventListener('pointerdown', unlockAudioOnce);
@@ -2673,7 +2542,6 @@
                         obj.userData.open = !obj.userData.open;
                         windGust = Math.min(1.0, windGust + 0.45);
                         spawnConfettiBurst(obj.position.clone().add(new THREE.Vector3(0, 0.55, 0)));
-                        AudioEngine.playGiftPop();
                         if (window.launchGiftWishBalloon) window.launchGiftWishBalloon(e.clientX);
                         return;
                     }
