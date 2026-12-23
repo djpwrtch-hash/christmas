@@ -27,7 +27,8 @@
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
 
-    <!-- Jingle Bells audio by Kevin MacLeod (CC BY 4.0)
+    <!-- Jingle Bells with vocals by Kevin MacLeod (CC BY 4.0)
+         Sing-along version for stage production
          Credit: "Jingle Bells — Kevin MacLeod (CC BY 4.0)" by Kevin MacLeod,
          licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) -->
     <audio id="jingle-bells-audio" loop preload="auto">
@@ -628,7 +629,7 @@
             init() {
                 if (!this.audio) {
                     this.audio = document.getElementById('jingle-bells-audio');
-                    this.audio.volume = 0.4;
+                    this.audio.volume = 0.6;
                 }
                 return this.audio;
             }
