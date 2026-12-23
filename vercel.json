@@ -22,7 +22,7 @@
       ]
     },
     {
-      "source": "/(.*)\\.(png|jpg|svg|webp|ico|mp3)",
+      "source": "/(.*)\\.(png|jpg|svg|webp|ico|mp3|mp4)",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
       ]
